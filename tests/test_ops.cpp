@@ -15,6 +15,19 @@ static bool close(float a, float b, float tol = 1e-5f) {
     return std::fabs(a - b) <= tol;
 }
 
+// copia n valori in un tensore
+static void fill(Tensor& t, const float* values, size_t n) {
+    for (size_t i = 0; i < n; ++i) t.data[i] = values[i];
+}
+
+// controlla che i primi n elementi del tensore coincidano con quelli attesi
+static bool matches(const Tensor& t, const float* expected, size_t n) {
+    for (size_t i = 0; i < n; ++i) {
+        if (!close(t.data[i], expected[i])) return false;
+    }
+    return true;
+}
+
 static void test_relu() {
     Tensor in({2, 3});
     Tensor out({2, 3});
@@ -119,10 +132,76 @@ static void test_maxpool() {
     }
 }
 
+static void test_conv2d() {
+    // Test 1: immagine 3x3, filtro 2x2, passo 1, bias 1 -> 2x2
+    {
+        Tensor in({1, 1, 3, 3});
+        Tensor w({1, 1, 2, 2});
+        Tensor bias({1});
+        Tensor out({1, 1, 2, 2});
+
+        const float vin[9] = {1, 2, 3, 4, 5, 6, 7, 8, 9};
+        const float vw[4]  = {1, 2, 3, 4};
+        const float vb[1]  = {1};
+        fill(in, vin, 9);
+        fill(w, vw, 4);
+        fill(bias, vb, 1);
+
+        conv2d(in, w, bias, out, 1);
+
+        const float expected[4] = {38, 48, 68, 78};
+        check(matches(out, expected, 4), "conv2d 3x3 * 2x2, bias");
+    }
+
+    // Test 2: 2 canali in ingresso, 2 filtri, finestra = tutta l'immagine -> 1x1
+    {
+        Tensor in({1, 2, 2, 2});
+        Tensor w({2, 2, 2, 2});
+        Tensor bias({2});
+        Tensor out({1, 2, 1, 1});
+
+        const float vin[8] = {1, 2, 3, 4,    // canale 0
+                              5, 6, 7, 8};   // canale 1
+        const float vw[16] = {1, 1, 1, 1,    // filtro 0, canale 0
+                              0, 0, 0, 0,    // filtro 0, canale 1
+                              0, 0, 0, 0,    // filtro 1, canale 0
+                              1, 0, 0, 2};   // filtro 1, canale 1
+        const float vb[2]  = {0.0f, 0.5f};
+        fill(in, vin, 8);
+        fill(w, vw, 16);
+        fill(bias, vb, 2);
+
+        conv2d(in, w, bias, out, 1);
+
+        const float expected[2] = {10.0f, 21.5f};
+        check(matches(out, expected, 2), "conv2d multi-channel, multi-filter");
+    }
+
+    // Test 3: immagine 4x4, filtro 2x2 di uni, passo 2 -> 2x2 (somma dei blocchi)
+    {
+        Tensor in({1, 1, 4, 4});
+        Tensor w({1, 1, 2, 2});
+        Tensor bias({1});
+        Tensor out({1, 1, 2, 2});
+
+        for (int i = 0; i < 16; ++i) in.data[i] = static_cast<float>(i + 1);
+        const float vw[4] = {1, 1, 1, 1};
+        const float vb[1] = {0};
+        fill(w, vw, 4);
+        fill(bias, vb, 1);
+
+        conv2d(in, w, bias, out, 2);
+
+        const float expected[4] = {14, 22, 46, 54};
+        check(matches(out, expected, 4), "conv2d stride 2");
+    }
+}
+
 int main() {
     test_relu();
     test_add();
     test_softmax();
     test_maxpool();
+    test_conv2d();
     return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }

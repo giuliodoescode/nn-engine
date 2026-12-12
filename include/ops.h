@@ -80,3 +80,46 @@ inline void maxpool2d(const Tensor& in, Tensor& out, int k, int stride) {
         }
     }
 }
+
+// Conv2D su tensori NCHW, senza padding.
+// in:     [N, C_in, H, W]
+// weight: [C_out, C_in, KH, KW]
+// bias:   [C_out]
+// out:    [N, C_out, OH, OW]  con OH = (H - KH) / stride + 1, OW = (W - KW) / stride + 1
+inline void conv2d(const Tensor& in, const Tensor& weight, const Tensor& bias,
+                   Tensor& out, int stride) {
+    assert(in.shape.size() == 4 && weight.shape.size() == 4 && out.shape.size() == 4);
+    assert(bias.shape.size() == 1);
+    const int N = in.shape[0], C_in = in.shape[1];
+    const int H = in.shape[2], W = in.shape[3];
+    const int C_out = weight.shape[0];
+    const int KH = weight.shape[2], KW = weight.shape[3];
+    const int OH = (H - KH) / stride + 1;
+    const int OW = (W - KW) / stride + 1;
+    assert(weight.shape[1] == C_in);
+    assert(bias.shape[0] == C_out);
+    assert(out.shape[0] == N && out.shape[1] == C_out);
+    assert(out.shape[2] == OH && out.shape[3] == OW);
+
+    for (int n = 0; n < N; ++n) {
+        for (int co = 0; co < C_out; ++co) {
+            for (int oh = 0; oh < OH; ++oh) {
+                for (int ow = 0; ow < OW; ++ow) {
+                    float acc = bias.data[co];
+                    for (int ci = 0; ci < C_in; ++ci) {
+                        for (int kh = 0; kh < KH; ++kh) {
+                            for (int kw = 0; kw < KW; ++kw) {
+                                const int h = oh * stride + kh;
+                                const int w = ow * stride + kw;
+                                const float x = in.data[((n * C_in + ci) * H + h) * W + w];
+                                const float k = weight.data[((co * C_in + ci) * KH + kh) * KW + kw];
+                                acc += x * k;
+                            }
+                        }
+                    }
+                    out.data[((n * C_out + co) * OH + oh) * OW + ow] = acc;
+                }
+            }
+        }
+    }
+}
