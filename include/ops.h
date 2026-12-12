@@ -49,3 +49,34 @@ inline void softmax(const Tensor& in, Tensor& out) {
         }
     }
 }
+
+// MaxPool 2D su tensori NCHW: [N, C, H, W] -> [N, C, OH, OW]
+// Nessun padding. OH = (H - k) / stride + 1, OW = (W - k) / stride + 1
+inline void maxpool2d(const Tensor& in, Tensor& out, int k, int stride) {
+    assert(in.shape.size() == 4 && out.shape.size() == 4);
+    const int N = in.shape[0], C = in.shape[1];
+    const int H = in.shape[2], W = in.shape[3];
+    const int OH = (H - k) / stride + 1;
+    const int OW = (W - k) / stride + 1;
+    assert(out.shape[0] == N && out.shape[1] == C);
+    assert(out.shape[2] == OH && out.shape[3] == OW);
+
+    for (int n = 0; n < N; ++n) {
+        for (int c = 0; c < C; ++c) {
+            for (int oh = 0; oh < OH; ++oh) {
+                for (int ow = 0; ow < OW; ++ow) {
+                    float best = -INFINITY;
+                    for (int kh = 0; kh < k; ++kh) {
+                        for (int kw = 0; kw < k; ++kw) {
+                            const int h = oh * stride + kh;
+                            const int w = ow * stride + kw;
+                            const float v = in.data[((n * C + c) * H + h) * W + w];
+                            if (v > best) best = v;
+                        }
+                    }
+                    out.data[((n * C + c) * OH + oh) * OW + ow] = best;
+                }
+            }
+        }
+    }
+}

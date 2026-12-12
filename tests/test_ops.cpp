@@ -87,9 +87,42 @@ static void test_softmax() {
     check(ok_sum, "softmax rows sum to 1");
 }
 
+static void test_maxpool() {
+    // Test 1: immagine 4x4, finestra 2x2, passo 2 -> 2x2
+    {
+        Tensor in({1, 1, 4, 4});
+        Tensor out({1, 1, 2, 2});
+        for (int i = 0; i < 16; ++i) in.data[i] = static_cast<float>(i + 1);
+
+        maxpool2d(in, out, 2, 2);
+
+        const float expected[4] = {6.0f, 8.0f, 14.0f, 16.0f};
+        bool ok = true;
+        for (int i = 0; i < 4; ++i) {
+            if (out.data[i] != expected[i]) ok = false;
+        }
+        check(ok, "maxpool 4x4 k=2 s=2");
+    }
+
+    // Test 2: 2 canali 2x2 con soli valori negativi, finestra 2x2 -> 1x1 per canale
+    {
+        Tensor in({1, 2, 2, 2});
+        Tensor out({1, 2, 1, 1});
+        const float input[8] = {-4.0f, -3.0f, -2.0f, -1.0f,   // canale 0
+                                -5.0f, -9.0f, -7.0f, -8.0f};  // canale 1
+        for (int i = 0; i < 8; ++i) in.data[i] = input[i];
+
+        maxpool2d(in, out, 2, 2);
+
+        const bool ok = (out.data[0] == -1.0f) && (out.data[1] == -5.0f);
+        check(ok, "maxpool negative values, 2 channels");
+    }
+}
+
 int main() {
     test_relu();
     test_add();
     test_softmax();
+    test_maxpool();
     return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }
