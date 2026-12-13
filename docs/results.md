@@ -9,3 +9,17 @@
 | Version | Best time (ms) | GFLOPS | Notes |
 |---------|----------------|--------|-------|
 | Naive (baseline) | 271.73 | 0.99 | Triple loop, single thread |
+
+## Week 2: operators (correctness)
+
+All operators are header-only in `include/ops.h` and tested in `tests/test_ops.cpp`.
+Layout is NCHW, no padding. No performance numbers yet: the goal of this week was
+correctness, optimization comes later.
+
+| Operator | Notes |
+|----------|-------|
+| relu | Elementwise |
+| add | Elementwise |
+| softmax | Row-wise on [N, C], max subtraction for numerical stability |
+| maxpool2d | NCHW, no padding, `k` and `stride` arguments |
+| conv2d | NCHW, no padding, weights [C_out, C_in, KH, KW], bias [C_out], `stride` argument, 3 tests |
