@@ -10,6 +10,7 @@
 |---------|----------------|--------|-------|
 | Naive (baseline) | 271.73 | 0.99 | Triple loop, single thread |
 | Loop reorder (i-k-j) | 16.71 | 16.07 | Sequential access to B and C in inner loop, ~16x vs naive |
+| Cache blocking (KC=32, NC=512) | 11.18 | 24.02 | Block of B in L2; best of 16 (KC, NC) combinations, ~1.5x vs i-k-j |
 
 ## Week 2: operators (correctness)
 
