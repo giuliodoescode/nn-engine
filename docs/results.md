@@ -11,6 +11,7 @@
 | Naive (baseline) | 271.73 | 0.99 | Triple loop, single thread |
 | Loop reorder (i-k-j) | 16.71 | 16.07 | Sequential access to B and C in inner loop, ~16x vs naive |
 | Cache blocking (KC=32, NC=512) | 11.18 | 24.02 | Block of B in L2; best of 16 (KC, NC) combinations, ~1.5x vs i-k-j |
+| Register blocking (AVX2 4x16) | 6.90 | 38.91 | 4x16 tile of C in 8 ymm registers, FMA intrinsics; ~2.4x vs i-k-j, max diff 1.1e-5 |
 
 ## Week 2: operators (correctness)
 

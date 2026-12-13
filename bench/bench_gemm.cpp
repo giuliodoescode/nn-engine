@@ -4,6 +4,7 @@
 #include <random>
 #include <algorithm> 
 #include <cmath>
+#include <immintrin.h>
 
 void gemm_naive(const float* A, const float* B, float* C, int M, int N, int K) {
     for (int i = 0; i < M; ++i)
@@ -38,6 +39,43 @@ void gemm_blocked(const float* A, const float* B, float* C, int M, int N, int K,
     }
 }
 
+// Requires M % 4 == 0 and N % 16 == 0
+void gemm_micro4x16(const float* A, const float* B, float* C, int M, int N, int K) {
+    for (int i = 0; i < M; i += 4) {
+        for (int j = 0; j < N; j += 16) {
+            __m256 c00 = _mm256_setzero_ps(), c01 = _mm256_setzero_ps();
+            __m256 c10 = _mm256_setzero_ps(), c11 = _mm256_setzero_ps();
+            __m256 c20 = _mm256_setzero_ps(), c21 = _mm256_setzero_ps();
+            __m256 c30 = _mm256_setzero_ps(), c31 = _mm256_setzero_ps();
+            for (int k = 0; k < K; ++k) {
+                __m256 b0 = _mm256_loadu_ps(&B[k*N + j]);
+                __m256 b1 = _mm256_loadu_ps(&B[k*N + j + 8]);
+                __m256 a;
+                a = _mm256_broadcast_ss(&A[(i+0)*K + k]);
+                c00 = _mm256_fmadd_ps(a, b0, c00);
+                c01 = _mm256_fmadd_ps(a, b1, c01);
+                a = _mm256_broadcast_ss(&A[(i+1)*K + k]);
+                c10 = _mm256_fmadd_ps(a, b0, c10);
+                c11 = _mm256_fmadd_ps(a, b1, c11);
+                a = _mm256_broadcast_ss(&A[(i+2)*K + k]);
+                c20 = _mm256_fmadd_ps(a, b0, c20);
+                c21 = _mm256_fmadd_ps(a, b1, c21);
+                a = _mm256_broadcast_ss(&A[(i+3)*K + k]);
+                c30 = _mm256_fmadd_ps(a, b0, c30);
+                c31 = _mm256_fmadd_ps(a, b1, c31);
+            }
+            _mm256_storeu_ps(&C[(i+0)*N + j], c00);
+            _mm256_storeu_ps(&C[(i+0)*N + j + 8], c01);
+            _mm256_storeu_ps(&C[(i+1)*N + j], c10);
+            _mm256_storeu_ps(&C[(i+1)*N + j + 8], c11);
+            _mm256_storeu_ps(&C[(i+2)*N + j], c20);
+            _mm256_storeu_ps(&C[(i+2)*N + j + 8], c21);
+            _mm256_storeu_ps(&C[(i+3)*N + j], c30);
+            _mm256_storeu_ps(&C[(i+3)*N + j + 8], c31);
+        }
+    }
+}
+
 int main() {
     const int M = 512, N = 512, K = 512;
     Tensor A({M, K}), B({K, N}), Cref({M, N}), C({M, N});
@@ -60,19 +98,21 @@ int main() {
         return best;
     };
 
-    double t_ikj = bench([&] { gemm_ikj(A.data, B.data, Cref.data, M, N, K); });
-    std::printf("ikj: %.2f ms, %.2f GFLOPS\n", t_ikj, flop / (t_ikj * 1e6));
+    auto diff_vs_ref = [&]() {
+        float m = 0.f;
+        for (size_t i = 0; i < C.size; ++i)
+            m = std::max(m, std::fabs(C.data[i] - Cref.data[i]));
+        return m;
+    };
 
-    const int kcs[] = {32, 64, 128, 256};
-    const int ncs[] = {64, 128, 256, 512};
-    for (int kc : kcs) {
-        for (int nc : ncs) {
-            double t = bench([&] { gemm_blocked(A.data, B.data, C.data, M, N, K, kc, nc); });
-            float max_diff = 0.f;
-            for (size_t i = 0; i < C.size; ++i)
-                max_diff = std::max(max_diff, std::fabs(C.data[i] - Cref.data[i]));
-            std::printf("blocked KC=%3d NC=%3d: %.2f ms, %.2f GFLOPS, max diff %g\n",
-                        kc, nc, t, flop / (t * 1e6), max_diff);
-        }
-    }
+    double t_ikj = bench([&] { gemm_ikj(A.data, B.data, Cref.data, M, N, K); });
+    std::printf("ikj:             %.2f ms, %.2f GFLOPS\n", t_ikj, flop / (t_ikj * 1e6));
+
+    double t_blk = bench([&] { gemm_blocked(A.data, B.data, C.data, M, N, K, 32, 512); });
+    std::printf("blocked 32x512:  %.2f ms, %.2f GFLOPS, max diff %g\n",
+                t_blk, flop / (t_blk * 1e6), diff_vs_ref());
+
+    double t_mic = bench([&] { gemm_micro4x16(A.data, B.data, C.data, M, N, K); });
+    std::printf("micro 4x16:      %.2f ms, %.2f GFLOPS, max diff %g\n",
+                t_mic, flop / (t_mic * 1e6), diff_vs_ref());
 }
