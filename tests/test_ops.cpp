@@ -197,11 +197,39 @@ static void test_conv2d() {
     }
 }
 
+static void test_batchnorm() {
+    // [N=1, C=2, H=1, W=2], eps = 0 per avere numeri tondi
+    Tensor in({1, 2, 1, 2});
+    Tensor gamma({2});
+    Tensor beta({2});
+    Tensor mean({2});
+    Tensor var({2});
+    Tensor out({1, 2, 1, 2});
+
+    const float vin[4]    = {1, 3,    // canale 0
+                             2, 6};   // canale 1
+    const float vgamma[2] = {2.0f, 1.0f};
+    const float vbeta[2]  = {1.0f, 0.5f};
+    const float vmean[2]  = {2.0f, 0.0f};
+    const float vvar[2]   = {1.0f, 4.0f};
+    fill(in, vin, 4);
+    fill(gamma, vgamma, 2);
+    fill(beta, vbeta, 2);
+    fill(mean, vmean, 2);
+    fill(var, vvar, 2);
+
+    batchnorm(in, gamma, beta, mean, var, out, 0.0f);
+
+    const float expected[4] = {-1.0f, 3.0f, 1.5f, 3.5f};
+    check(matches(out, expected, 4), "batchnorm 2 channels, eps=0");
+}
+
 int main() {
     test_relu();
     test_add();
     test_softmax();
     test_maxpool();
     test_conv2d();
+    test_batchnorm();
     return failures == 0 ? EXIT_SUCCESS : EXIT_FAILURE;
 }

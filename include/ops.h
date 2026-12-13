@@ -123,3 +123,29 @@ inline void conv2d(const Tensor& in, const Tensor& weight, const Tensor& bias,
         }
     }
 }
+
+// BatchNorm (inferenza) su tensori NCHW: [N, C, H, W] -> stessa shape
+// gamma, beta, mean, var: [C]
+// y = gamma * (x - mean) / sqrt(var + eps) + beta
+inline void batchnorm(const Tensor& in, const Tensor& gamma, const Tensor& beta,
+                      const Tensor& mean, const Tensor& var, Tensor& out,
+                      float eps = 1e-5f) {
+    assert(in.shape.size() == 4);
+    assert(in.size == out.size);
+    const int N = in.shape[0], C = in.shape[1];
+    const int HW = in.shape[2] * in.shape[3];
+    assert(gamma.size == static_cast<size_t>(C) && beta.size == static_cast<size_t>(C));
+    assert(mean.size == static_cast<size_t>(C) && var.size == static_cast<size_t>(C));
+
+    for (int n = 0; n < N; ++n) {
+        for (int c = 0; c < C; ++c) {
+            const float scale = gamma.data[c] / std::sqrt(var.data[c] + eps);
+            const float shift = beta.data[c] - mean.data[c] * scale;
+            const float* x = in.data + (static_cast<size_t>(n) * C + c) * HW;
+            float* y = out.data + (static_cast<size_t>(n) * C + c) * HW;
+            for (int i = 0; i < HW; ++i) {
+                y[i] = x[i] * scale + shift;
+            }
+        }
+    }
+}
