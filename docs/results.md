@@ -9,6 +9,7 @@
 | Version | Best time (ms) | GFLOPS | Notes |
 |---------|----------------|--------|-------|
 | Naive (baseline) | 271.73 | 0.99 | Triple loop, single thread |
+| Loop reorder (i-k-j) | 16.71 | 16.07 | Sequential access to B and C in inner loop, ~16x vs naive |
 
 ## Week 2: operators (correctness)
 
